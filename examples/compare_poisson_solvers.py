@@ -6,7 +6,7 @@ def source(x): return np.pi**2*np.sin(np.pi*x)
 def exact(x): return np.sin(np.pi*x)
 
 def main():
-    x=uniform_grid(0,1,81); A,b=assemble_poisson_1d(x,source,sparse=True)
+    x=uniform_grid(0,1,161); A,b=assemble_poisson_1d(x,source,sparse=True)
     methods=['sparse_direct','thomas','jacobi','gauss_seidel']
     print(f"{'método':16s} {'iter':>7s} {'residuo':>12s} {'error':>12s} {'tiempo(s)':>12s}")
     for m in methods:
