@@ -13,6 +13,55 @@ class SolverResult:
     elapsed: float
     method: str
 
+@dataclass
+class TridiagonalSystem:
+    """Sistema lineal tridiagonal A u = b almacenado por diagonales.
+
+    Convención (la misma que usa ``thomas``), para un sistema de n incógnitas:
+    - ``lower[i-1] = A[i, i-1]``, para i = 1, ..., n-1  -> longitud n-1
+    - ``diag[i]    = A[i, i]``,   para i = 0, ..., n-1  -> longitud n
+    - ``upper[i]   = A[i, i+1]``, para i = 0, ..., n-2  -> longitud n-1
+    - ``b[i]``: segundo miembro                          -> longitud n
+    """
+    lower: np.ndarray
+    diag: np.ndarray
+    upper: np.ndarray
+    b: np.ndarray
+
+    def __post_init__(self):
+        self.lower = np.asarray(self.lower, dtype=float)
+        self.diag = np.asarray(self.diag, dtype=float)
+        self.upper = np.asarray(self.upper, dtype=float)
+        self.b = np.asarray(self.b, dtype=float)
+        n = self.diag.size
+        if self.diag.ndim != 1 or n < 2:
+            raise ValueError("diag must be one-dimensional with at least 2 entries")
+        if self.lower.shape != (n - 1,) or self.upper.shape != (n - 1,):
+            raise ValueError("lower and upper must have length n-1")
+        if self.b.shape != (n,):
+            raise ValueError("b must have length n")
+
+    @classmethod
+    def zeros(cls, n: int) -> "TridiagonalSystem":
+        """Crea un sistema de n incógnitas con todas las entradas a cero."""
+        if isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n < 2:
+            raise ValueError("n must be an integer >= 2")
+        return cls(np.zeros(n - 1), np.zeros(n), np.zeros(n - 1), np.zeros(n))
+
+    @property
+    def n(self) -> int:
+        """Número de incógnitas."""
+        return self.diag.size
+
+    def to_sparse(self):
+        """Devuelve A como matriz dispersa CSR (para spsolve, residuo, etc.)."""
+        return sparse.diags([self.lower, self.diag, self.upper], [-1, 0, 1], format="csr")
+
+    def solve_thomas(self) -> np.ndarray:
+        """Resuelve A u = b con el algoritmo de Thomas, sin formar la matriz."""
+        return thomas(self.lower, self.diag, self.upper, self.b)
+
+
 def _relres(A,x,b):
     r=b-A@x; d=np.linalg.norm(b)
     return float(np.linalg.norm(r)/(d if d else 1.0))

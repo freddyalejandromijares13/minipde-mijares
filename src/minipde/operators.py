@@ -1,6 +1,8 @@
 """Second-order finite-difference operators on uniform 1D grids."""
 import numpy as np
 
+from minipde.linear_solvers import TridiagonalSystem
+
 def _data(x, u, minimum):
     x, u = np.asarray(x, float), np.asarray(u, float)
     if x.ndim != 1 or u.ndim != 1 or x.shape != u.shape or x.size < minimum:
@@ -56,3 +58,45 @@ def interface_conductivity(k_nodes, mean: str = "harmonic") -> np.ndarray:
     if mean == "arithmetic":
         return 0.5 * (left + right)
     raise ValueError(f"unknown mean {mean!r}; use 'harmonic' or 'arithmetic'")
+
+
+def assemble_diffusion_interior(x, k_half, q_nodes) -> TridiagonalSystem:
+    """Ensambla las filas interiores del operador -(k u')' = q en forma conservativa.
+
+    Para cada nodo interior i = 1, ..., N-2 (volumen de control de longitud h)
+    se escribe el balance de flujos en forma integrada (W/m^2):
+
+        [-k_{i-1/2} u_{i-1} + (k_{i-1/2} + k_{i+1/2}) u_i - k_{i+1/2} u_{i+1}] / h = h q_i
+
+    Las filas 0 y N-1 se dejan a cero: las completan las condiciones de contorno.
+
+    Parámetros
+    ----------
+    x : array_like, forma (N,)
+        Malla uniforme y estrictamente creciente, N >= 3.
+    k_half : array_like, forma (N-1,)
+        Conductividad en las interfaces x_{i+1/2} (ver ``interface_conductivity``).
+    q_nodes : array_like, forma (N,)
+        Fuente evaluada en los nodos, q_i = q(x_i).
+
+    Devuelve
+    --------
+    TridiagonalSystem
+        Sistema con las filas interiores ensambladas.
+    """
+    q, h = _data(x, q_nodes, 3)
+    k_half = np.asarray(k_half, dtype=float)
+    n = q.size
+    if k_half.shape != (n - 1,):
+        raise ValueError("k_half must have length N-1")
+    if not np.all(np.isfinite(k_half)) or np.any(k_half <= 0):
+        raise ValueError("k_half must be finite and strictly positive")
+
+    system = TridiagonalSystem.zeros(n)
+    a = k_half / h                      # a_i = k_{i+1/2} / h, i = 0..N-2
+    i = np.arange(1, n - 1)             # nodos interiores
+    system.diag[i] = a[i - 1] + a[i]    # (k_{i-1/2} + k_{i+1/2}) / h
+    system.lower[i - 1] = -a[i - 1]     # A[i, i-1] = -k_{i-1/2} / h
+    system.upper[i] = -a[i]             # A[i, i+1] = -k_{i+1/2} / h
+    system.b[i] = h * q[i]              # fuente integrada (regla del punto medio)
+    return system
