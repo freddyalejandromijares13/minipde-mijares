@@ -17,3 +17,16 @@ def observed_order(h, error):
     if h.ndim != 1 or e.shape != h.shape or h.size < 2 or np.any(h <= 0) or np.any(e <= 0):
         raise ValueError("positive compatible refinement data required")
     return np.log(e[:-1]/e[1:]) / np.log(h[:-1]/h[1:])
+
+
+def l2_error(numerical, exact, dx):
+    """Error en norma L2 discreta: sqrt(dx * sum_i (u_i - u(x_i))^2).
+
+    Aproxima la norma continua ||e||_{L2(0,L)} y, a diferencia de la norma
+    euclídea, no crece con el número de nodos.
+    """
+    a, b = np.asarray(numerical, float), np.asarray(exact, float)
+    if a.shape != b.shape: raise ValueError("arrays must have the same shape")
+    dx = float(dx)
+    if not np.isfinite(dx) or dx <= 0: raise ValueError("dx must be positive")
+    return float(np.sqrt(dx * np.sum((a - b)**2)))
