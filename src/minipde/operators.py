@@ -25,3 +25,34 @@ def second_derivative(x, u):
     out[0] = (2*u[0] - 5*u[1] + 4*u[2] - u[3]) / h2
     out[-1] = (2*u[-1] - 5*u[-2] + 4*u[-3] - u[-4]) / h2
     return out
+
+
+def interface_conductivity(k_nodes, mean: str = "harmonic") -> np.ndarray:
+    """Conductividad en los puntos intermedios x_{i+1/2}.
+
+    Parámetros
+    ----------
+    k_nodes : array_like, forma (N,)
+        Valores nodales k_i = k(x_i). Deben ser finitos y estrictamente positivos.
+    mean : {"harmonic", "arithmetic"}
+        Media usada para combinar k_i y k_{i+1}.
+        - "harmonic": 2 k_i k_{i+1} / (k_i + k_{i+1}). Equivale a dos resistencias
+          térmicas de media celda en serie (opción por defecto).
+        - "arithmetic": (k_i + k_{i+1}) / 2.
+
+    Devuelve
+    --------
+    np.ndarray, forma (N-1,)
+        k_{i+1/2} para i = 0, ..., N-2.
+    """
+    k = np.asarray(k_nodes, dtype=float)
+    if k.ndim != 1 or k.size < 2:
+        raise ValueError("k_nodes must be a one-dimensional array with at least 2 values")
+    if not np.all(np.isfinite(k)) or np.any(k <= 0):
+        raise ValueError("conductivity must be finite and strictly positive")
+    left, right = k[:-1], k[1:]
+    if mean == "harmonic":
+        return 2.0 * left * right / (left + right)
+    if mean == "arithmetic":
+        return 0.5 * (left + right)
+    raise ValueError(f"unknown mean {mean!r}; use 'harmonic' or 'arithmetic'")
