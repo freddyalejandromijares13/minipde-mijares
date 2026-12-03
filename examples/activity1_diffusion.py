@@ -79,15 +79,47 @@ def physical_case():
 # Utilidades de salida
 # ---------------------------------------------------------------------------
 
+def _is_number(text):
+    """True si la celda es un número (o el marcador '—' de valor no disponible)."""
+    if text == "—":
+        return True
+    try:
+        float(text)
+        return True
+    except ValueError:
+        return False
+
+
+def format_markdown(rows, headers):
+    """Tabla Markdown con columnas del mismo ancho.
+
+    Las columnas numéricas se alinean a la derecha y las de texto a la izquierda,
+    tanto al imprimirlas en la terminal como en el archivo .md (alineación '---:').
+    """
+    cells = [[str(c) for c in row] for row in rows]
+    columns = list(zip(*cells))
+    widths = [max(len(h), *(len(c) for c in col)) for h, col in zip(headers, columns)]
+    numeric = [all(_is_number(c) for c in col) for col in columns]
+
+    def line(values):
+        parts = [v.rjust(w) if num else v.ljust(w)
+                 for v, w, num in zip(values, widths, numeric)]
+        return "| " + " | ".join(parts) + " |"
+
+    separator = "|" + "|".join(
+        ("-" * (w + 1) + ":") if num else ("-" * (w + 2))
+        for w, num in zip(widths, numeric)
+    ) + "|"
+    return "\n".join([line(headers), separator, *(line(r) for r in cells)]) + "\n"
+
+
 def write_table(rows, headers, name):
-    """Guarda una tabla como CSV y como Markdown (para pegar en el informe)."""
+    """Guarda una tabla como CSV y como Markdown alineado (para pegar en el informe)."""
     with open(OUT / f"{name}.csv", "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(headers)
         writer.writerows(rows)
-    lines = ["| " + " | ".join(headers) + " |", "|" + "---|" * len(headers)]
-    lines += ["| " + " | ".join(str(c) for c in row) + " |" for row in rows]
-    (OUT / f"{name}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (OUT / f"{name}.md").write_text(format_markdown(rows, headers), encoding="utf-8")
 
 
 def fmt(value, spec=".3e"):
